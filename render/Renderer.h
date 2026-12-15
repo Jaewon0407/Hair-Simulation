@@ -10,25 +10,14 @@ struct Color {
     float r, g, b;
 };
 
-// Minimal OpenGL 4.1 viewer for hair particles and strands.
-//
-// The renderer does not know about any simulation types. Position data is
-// described by a pointer + count + stride, so it works with any layout as long
-// as each position is 3 contiguous floats (x, y, z):
-//
-//   tightly packed floats / Vec3 array:  draw*(ptr, count, 3 * sizeof(float))
-//   position member inside a struct:     draw*(&particles[0].position,
-//                                              particles.size(), sizeof(Particle))
-//
-// Controls: left-drag = orbit, scroll = zoom, Esc = close.
 class Renderer {
 public:
-    Renderer(int width, int height);
+    Renderer(int width, int height, const char* title = "Hair Simulation");
     ~Renderer();
 
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
-
+    
     bool isOpen() const;
 
     // Call once per frame, in this order: beginFrame -> draw* -> endFrame.

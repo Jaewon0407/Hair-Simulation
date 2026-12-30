@@ -1,7 +1,7 @@
 #include "Renderer.h"
 #include "Window.h"
-#include "physics/Solver.h"
-#include "physics/Strand.h"
+#include "Solver.h"
+#include "Strand.h"
 
 int main() {
     Solver solver;

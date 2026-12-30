@@ -17,20 +17,33 @@ find_package(glfw3 3.3 REQUIRED)          # installed via Homebrew
 add_library(glad STATIC extern/glad/src/gl.c)
 target_include_directories(glad PUBLIC extern/glad/include)
 
-# ---- Renderer (provided, independent of the sim code) ------------------------
-add_library(renderer STATIC render/Renderer.cpp platform/Window.cpp)
-target_include_directories(renderer PUBLIC render platform)
-target_link_libraries(renderer PUBLIC glfw PRIVATE glad)
+# ---- Engine modules ----------------------------------------------------------
+# Each module is its own library and only sees the headers of modules it links.
+# Link downward only:  renderer -> platform,  physics -> core
+
+# Core: math
+add_library(core INTERFACE)               # header-only for now
+target_include_directories(core INTERFACE core)
+
+# Platform: window, OpenGL context, input
+add_library(platform STATIC platform/Window.cpp)
+target_include_directories(platform PUBLIC platform)
+target_link_libraries(platform PRIVATE glfw glad)
+target_compile_options(platform PRIVATE -Wall -Wextra -Wpedantic)
+
+# Physics: hair strands and the solver
+add_library(physics STATIC physics/Strand.cpp physics/Solver.cpp)
+target_include_directories(physics PUBLIC physics)
+target_link_libraries(physics PUBLIC core)
+target_compile_options(physics PRIVATE -Wall -Wextra -Wpedantic)
+
+# Render: drawing
+add_library(renderer STATIC render/Renderer.cpp)
+target_include_directories(renderer PUBLIC render)
+target_link_libraries(renderer PRIVATE platform glad)
 target_compile_options(renderer PRIVATE -Wall -Wextra -Wpedantic)
 
 # ---- Your program ------------------------------------------------------------
-add_executable(hair_sim
-    main.cpp
-    physics/Strand.cpp
-    physics/Solver.cpp
-)
-
-target_include_directories(hair_sim PRIVATE render ${CMAKE_SOURCE_DIR})
-
-target_link_libraries(hair_sim PRIVATE renderer glad glfw)
+add_executable(hair_sim main.cpp)
+target_link_libraries(hair_sim PRIVATE platform physics renderer)
 target_compile_options(hair_sim PRIVATE -Wall -Wextra -Wpedantic)

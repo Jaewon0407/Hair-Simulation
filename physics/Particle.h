@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/Vec3.h"
+#include "Vec3.h"
 
 struct Particle {
     Vec3 curr_pos;

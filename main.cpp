@@ -45,19 +45,29 @@ public:
     void step(Strand& strand) {
         Vec3 acc = applyForce(strand);
         integrate(strand, acc);
-        constraints(strand);
+        for (int i = 0; i < 5; i++) {
+            constraints(strand);
+        }
+        t += dt;
     }
 
 private:
     Vec3 gravityAcc = Vec3(0.0f, -9.81f, 0.0f);
-    int dt = 1/60;
+    Vec3 windDir = Vec3(1.0f, 0.0f, 0.0f);
+    float t = 0.0f;
+    float dt = 1.0f / 60.0f;
+    float amplitude = 0.4f;
+    float frequency = 1.0f;
+    float baseStrength = 5.0f;
 
-    // apply force - work out each particle's acceleration - gravity
     Vec3 applyForce(Strand& strand) {
-        // calculate the acceleration of the first particle
         Vec3 gravityForce = strand.particles[0].mass * gravityAcc;
-        // totalForce = gravity + wind + drag (to do later)
-        Vec3 totalAcc = gravityForce / strand.particles[0].mass;
+        
+        // constant Vec3 pointing sideways added to every particle
+        float strength = baseStrength + amplitude * std::sin(frequency * t);
+        Vec3 windForce = windDir * strength;
+
+        Vec3 totalAcc = (gravityForce + windForce) / strand.particles[0].mass;
         return totalAcc;
     }
 
@@ -109,7 +119,7 @@ private:
 
 int main() {
     Solver solver;
-    Strand hair_strand(Vec3(0,0,0), Vec3(0,-1,0), 50, 0.8);
+    Strand hair_strand(Vec3(0,0,0), Vec3(0,-1,0), 50, 0.4);
 
     int width = 1280;
     int height = 720;
@@ -123,7 +133,8 @@ int main() {
         solver.step(hair_strand);
         renderer.beginFrame();
         renderer.drawGrid();
-        renderer.drawPoints(hair_strand.particles.data(), hair_strand.particles.size(), sizeof(Particle));
+        // renderer.drawPoints(hair_strand.particles.data(), hair_strand.particles.size(), sizeof(Particle));
+        renderer.drawLineStrip(hair_strand.particles.data(), hair_strand.particles.size(), sizeof(Particle));
         renderer.endFrame();
     }
 

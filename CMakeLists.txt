@@ -26,9 +26,11 @@ target_compile_options(renderer PRIVATE -Wall -Wextra -Wpedantic)
 # ---- Your program ------------------------------------------------------------
 add_executable(hair_sim
     main.cpp
+    physics/Strand.cpp
+    physics/Solver.cpp
 )
 
-target_include_directories(hair_sim PRIVATE render)   # lets you #include "Solver.h"
+target_include_directories(hair_sim PRIVATE render ${CMAKE_SOURCE_DIR})
 
 target_link_libraries(hair_sim PRIVATE renderer glad glfw)
 target_compile_options(hair_sim PRIVATE -Wall -Wextra -Wpedantic)

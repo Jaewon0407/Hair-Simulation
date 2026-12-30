@@ -1,4 +1,5 @@
 #include "Renderer.h"
+#include "Window.h"
 #include "physics/Solver.h"
 #include "physics/Strand.h"
 
@@ -8,19 +9,21 @@ int main() {
 
     int width = 1280;
     int height = 720;
-    render::Renderer renderer(width, height);
+    platform::Window window(width, height);
+    render::Renderer renderer(window);
 
     renderer.setCameraTarget(0.0f, 0.5f, 0.0f);   
     renderer.setCameraDistance(2.0f);
 
-    while (renderer.isOpen()) 
+    while (window.isOpen()) 
     {
         solver.step(hair_strand);
+        window.pollEvents();
         renderer.beginFrame();
         renderer.drawGrid();
         // renderer.drawPoints(hair_strand.particles.data(), hair_strand.particles.size(), sizeof(Particle));
         renderer.drawLineStrip(hair_strand.particles.data(), hair_strand.particles.size(), sizeof(Particle));
-        renderer.endFrame();
+        window.swapBuffers();
     }
 
     return 0;

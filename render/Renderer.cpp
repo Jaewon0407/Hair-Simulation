@@ -1,12 +1,11 @@
 #include "Renderer.h"
 
 #include <glad/gl.h>
-#define GLFW_INCLUDE_NONE
-#include <GLFW/glfw3.h>
+
+#include "Window.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -119,44 +118,12 @@ GLuint linkProgram(const char* vsSrc, const char* fsSrc) {
     return program;
 }
 
-void glfwErrorCallback(int code, const char* description) {
-    std::fprintf(stderr, "GLFW error %d: %s\n", code, description);
-}
-
 constexpr float kPi = 3.14159265358979f;
 
 }  // namespace
 
 // ---- Renderer ---------------------------------------------------------------
-Renderer::Renderer(int width, int height, const char* title) {
-    glfwSetErrorCallback(glfwErrorCallback);
-    if (!glfwInit()) throw std::runtime_error("glfwInit failed");
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);  // required on macOS
-    glfwWindowHint(GLFW_SAMPLES, 4);
-
-    window_ = glfwCreateWindow(width, height, title, nullptr, nullptr);
-    if (!window_) {
-        glfwTerminate();
-        throw std::runtime_error("glfwCreateWindow failed");
-    }
-    glfwMakeContextCurrent(window_);
-    glfwSwapInterval(1);  // vsync
-
-    if (!gladLoadGL(glfwGetProcAddress)) {
-        glfwDestroyWindow(window_);
-        glfwTerminate();
-        throw std::runtime_error("gladLoadGL failed");
-    }
-
-    glfwSetWindowUserPointer(window_, this);
-    glfwSetCursorPosCallback(window_, cursorPosCallback);
-    glfwSetScrollCallback(window_, scrollCallback);
-    glfwSetKeyCallback(window_, keyCallback);
-
+Renderer::Renderer(const platform::Window& window) : window_(window) {
     program_ = linkProgram(kVertexSrc, kFragmentSrc);
     uViewProj_ = glGetUniformLocation(program_, "uViewProj");
     uColor_ = glGetUniformLocation(program_, "uColor");
@@ -175,26 +142,16 @@ Renderer::Renderer(int width, int height, const char* title) {
 }
 
 Renderer::~Renderer() {
-    if (window_) {
-        glfwMakeContextCurrent(window_);
-        glDeleteBuffers(1, &vbo_);
-        glDeleteVertexArrays(1, &vao_);
-        glDeleteProgram(program_);
-        glfwDestroyWindow(window_);
-    }
-    glfwTerminate();
+    glDeleteBuffers(1, &vbo_);
+    glDeleteVertexArrays(1, &vao_);
+    glDeleteProgram(program_);
 }
 
-bool Renderer::isOpen() const { return !glfwWindowShouldClose(window_); }
-
 void Renderer::beginFrame() {
-    glfwPollEvents();
+    updateCamera();
 
-    int fbW = 0, fbH = 0, winW = 0, winH = 0;
-    glfwGetFramebufferSize(window_, &fbW, &fbH);
-    glfwGetWindowSize(window_, &winW, &winH);
-    pixelScale_ = winW > 0 ? static_cast<float>(fbW) / static_cast<float>(winW) : 1.0f;
-
+    const int fbW = window_.framebufferWidth();
+    const int fbH = window_.framebufferHeight();
     glViewport(0, 0, fbW, fbH);
     glClearColor(0.08f, 0.08f, 0.1f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -213,8 +170,6 @@ void Renderer::beginFrame() {
     glUseProgram(program_);
     glUniformMatrix4fv(uViewProj_, 1, GL_FALSE, viewProj_);
 }
-
-void Renderer::endFrame() { glfwSwapBuffers(window_); }
 
 void Renderer::drawPoints(const void* firstPosition, std::size_t count, std::size_t strideBytes,
                           Color color, float sizePixels) {
@@ -251,7 +206,7 @@ void Renderer::draw(unsigned mode, const void* data, std::size_t count, std::siz
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, static_cast<GLsizei>(strideBytes), nullptr);
 
     glUniform3f(uColor_, color.r, color.g, color.b);
-    glUniform1f(uPointSize_, pointSize * pixelScale_);
+    glUniform1f(uPointSize_, pointSize * window_.pixelScale());
     glUniform1i(uRoundPoints_, roundPoints ? 1 : 0);
     glDrawArrays(mode, 0, static_cast<GLsizei>(count));
 }
@@ -264,33 +219,12 @@ void Renderer::setCameraTarget(float x, float y, float z) {
 
 void Renderer::setCameraDistance(float distance) { distance_ = std::max(distance, 1e-3f); }
 
-bool Renderer::isKeyDown(int glfwKey) const { return glfwGetKey(window_, glfwKey) == GLFW_PRESS; }
-
-double Renderer::time() const { return glfwGetTime(); }
-
-// ---- Input callbacks --------------------------------------------------------
-void Renderer::cursorPosCallback(GLFWwindow* w, double x, double y) {
-    auto* self = static_cast<Renderer*>(glfwGetWindowUserPointer(w));
-    if (self->haveLastCursor_ && glfwGetMouseButton(w, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
-        constexpr float kRadiansPerPixel = 0.008f;
-        self->yaw_ -= static_cast<float>(x - self->lastX_) * kRadiansPerPixel;
-        self->pitch_ += static_cast<float>(y - self->lastY_) * kRadiansPerPixel;
-        const float limit = 89.0f * kPi / 180.0f;
-        self->pitch_ = std::clamp(self->pitch_, -limit, limit);
-    }
-    self->lastX_ = x;
-    self->lastY_ = y;
-    self->haveLastCursor_ = true;
-}
-
-void Renderer::scrollCallback(GLFWwindow* w, double /*dx*/, double dy) {
-    auto* self = static_cast<Renderer*>(glfwGetWindowUserPointer(w));
-    self->distance_ *= std::pow(0.9f, static_cast<float>(dy));
-    self->distance_ = std::max(self->distance_, 1e-3f);
-}
-
-void Renderer::keyCallback(GLFWwindow* w, int key, int /*scancode*/, int action, int /*mods*/) {
-    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS) glfwSetWindowShouldClose(w, GLFW_TRUE);
+void Renderer::updateCamera() {
+    constexpr float kRadiansPerPixel = 0.008f;
+    const float limit = 89.0f * kPi / 180.0f;
+    yaw_ -= window_.dragX() * kRadiansPerPixel;
+    pitch_ = std::clamp(pitch_ + window_.dragY() * kRadiansPerPixel, -limit, limit);
+    setCameraDistance(distance_ * std::pow(0.9f, window_.scroll()));
 }
 
 }  // namespace render

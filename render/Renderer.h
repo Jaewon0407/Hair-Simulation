@@ -2,7 +2,9 @@
 
 #include <cstddef>
 
-struct GLFWwindow;
+namespace platform {
+class Window;
+}
 
 namespace render {
 
@@ -10,19 +12,17 @@ struct Color {
     float r, g, b;
 };
 
+// Draws into a window it does not own. The window must outlive the renderer.
 class Renderer {
 public:
-    Renderer(int width, int height, const char* title = "Hair Simulation");
+    explicit Renderer(const platform::Window& window);
     ~Renderer();
 
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
-    
-    bool isOpen() const;
 
-    // Call once per frame, in this order: beginFrame -> draw* -> endFrame.
+    // Clears the screen and updates the camera. Call once per frame, before any draw*.
     void beginFrame();
-    void endFrame();
 
     void drawPoints(const void* firstPosition, std::size_t count, std::size_t strideBytes,
                     Color color = {0.95f, 0.75f, 0.35f}, float sizePixels = 6.0f);
@@ -35,23 +35,17 @@ public:
     void drawGrid(float halfSize = 1.0f, int divisions = 20,
                   Color color = {0.25f, 0.25f, 0.28f});
 
-    // Camera orbits around `target` at `distance`.
+    // Camera orbits around `target` at `distance`. Left-drag orbits, scroll zooms.
     void setCameraTarget(float x, float y, float z);
     void setCameraDistance(float distance);
-
-    bool isKeyDown(int glfwKey) const;
-    double time() const;  // seconds since start
-    GLFWwindow* window() const { return window_; }
 
 private:
     void draw(unsigned mode, const void* data, std::size_t count, std::size_t strideBytes,
               Color color, float pointSize, bool roundPoints);
 
-    static void cursorPosCallback(GLFWwindow* w, double x, double y);
-    static void scrollCallback(GLFWwindow* w, double dx, double dy);
-    static void keyCallback(GLFWwindow* w, int key, int scancode, int action, int mods);
+    void updateCamera();
 
-    GLFWwindow* window_ = nullptr;
+    const platform::Window& window_;
     unsigned program_ = 0;
     unsigned vao_ = 0;
     unsigned vbo_ = 0;
@@ -61,15 +55,11 @@ private:
     int uRoundPoints_ = -1;
 
     float viewProj_[16] = {};
-    float pixelScale_ = 1.0f;  // framebuffer px per window px (2 on Retina)
 
     float target_[3] = {0.0f, 0.0f, 0.0f};
     float distance_ = 2.0f;
     float yaw_ = 0.6f;     // radians
     float pitch_ = 0.35f;  // radians
-    double lastX_ = 0.0;
-    double lastY_ = 0.0;
-    bool haveLastCursor_ = false;
 };
 
 }  // namespace render

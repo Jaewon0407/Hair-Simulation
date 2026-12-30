@@ -18,8 +18,8 @@ add_library(glad STATIC extern/glad/src/gl.c)
 target_include_directories(glad PUBLIC extern/glad/include)
 
 # ---- Renderer (provided, independent of the sim code) ------------------------
-add_library(renderer STATIC render/Renderer.cpp)
-target_include_directories(renderer PUBLIC render)
+add_library(renderer STATIC render/Renderer.cpp platform/Window.cpp)
+target_include_directories(renderer PUBLIC render platform)
 target_link_libraries(renderer PUBLIC glfw PRIVATE glad)
 target_compile_options(renderer PRIVATE -Wall -Wextra -Wpedantic)
 
